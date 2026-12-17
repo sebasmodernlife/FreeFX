@@ -1,0 +1,15 @@
+[package]
+name = "freefx-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "freefx"
+path = "src/main.rs"
+
+[dependencies]
+freefx-gui = { path = "../freefx-gui" }
+eframe.workspace = true
+env_logger.workspace = true
+log.workspace = true
