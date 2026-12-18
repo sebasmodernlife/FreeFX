@@ -764,6 +764,188 @@ impl RigParams {
             },
         }
     }
+
+    /// Death — "Symbolic / Crystal Mountain" Distortion (Chuck Schuldiner)
+    /// D Standard (-2 st from E Standard), DiMarzio X2N-style input push + tight OD boost
+    /// into sharp, mid-present Marshall Valvestate 8100-inspired High Gain & 4x12 V30 cab.
+    pub fn preset_death_distortion() -> Self {
+        Self {
+            input_gain_db: 2.0,
+            output_gain_db: -1.0,
+            transpose_semitones: -2,
+            tuner_mute: false,
+            tuner_ref_hz: 440.0,
+            gate: GateParams {
+                enabled: true,
+                threshold_db: -44.0,
+            },
+            compressor: CompressorParams {
+                enabled: false,
+                sustain: 0.3,
+                attack: 0.25,
+                mix: 0.5,
+                level: 0.6,
+            },
+            overdrive: OverdriveParams {
+                enabled: true,
+                drive: 0.18,
+                tone: 0.78,
+                level: 0.88,
+            },
+            fuzz: FuzzParams {
+                enabled: false,
+                gain: 0.6,
+                tone: 0.55,
+                level: 0.6,
+            },
+            amp: AmpParams {
+                enabled: true,
+                model: AmpModel::HighGain,
+                gain: 7.8,
+                bass: 4.8,
+                mid: 6.4,
+                treble: 7.6,
+                presence: 7.8,
+                master: 6.2,
+            },
+            cab: CabParams {
+                enabled: true,
+                model: CabModel::Modern4x12V30,
+                low_cut_hz: 110.0,
+                high_cut_hz: 8200.0,
+                mic_axis: 0.45,
+                level: 0.74,
+            },
+            eq: EqParams {
+                enabled: true,
+                bands_db: [-3.0, 1.0, -1.5, 1.5, 2.0, 2.5, 2.0, 1.0, -1.0],
+            },
+            chorus: ChorusParams {
+                enabled: false,
+                rate_hz: 0.7,
+                depth: 0.3,
+                mix: 0.2,
+            },
+            phaser: PhaserParams {
+                enabled: false,
+                rate_hz: 0.4,
+                depth: 0.4,
+                feedback: 0.3,
+                mix: 0.2,
+            },
+            slicer: SlicerParams {
+                enabled: false,
+                bpm: 130.0,
+                depth: 0.7,
+                shape: 0.5,
+            },
+            delay: DelayParams {
+                enabled: false,
+                time_ms: 340.0,
+                feedback: 0.22,
+                tone: 0.5,
+                mix: 0.14,
+                ping_pong: false,
+            },
+            reverb: ReverbParams {
+                enabled: true,
+                decay: 0.25,
+                damping: 0.65,
+                mix: 0.08,
+            },
+        }
+    }
+
+    /// Death — "Voice of the Soul / Perennial Quest" Clean (Chuck Schuldiner)
+    /// D Standard (-2 st from E Standard), crystalline compressed clean amp, 2x12 open-back cab,
+    /// lush 90s stereo chorus, ping-pong delay and atmospheric hall reverb.
+    pub fn preset_death_clean() -> Self {
+        Self {
+            input_gain_db: 0.0,
+            output_gain_db: 0.0,
+            transpose_semitones: -2,
+            tuner_mute: false,
+            tuner_ref_hz: 440.0,
+            gate: GateParams {
+                enabled: true,
+                threshold_db: -68.0,
+            },
+            compressor: CompressorParams {
+                enabled: true,
+                sustain: 0.42,
+                attack: 0.35,
+                mix: 0.72,
+                level: 0.65,
+            },
+            overdrive: OverdriveParams {
+                enabled: false,
+                drive: 0.2,
+                tone: 0.55,
+                level: 0.65,
+            },
+            fuzz: FuzzParams {
+                enabled: false,
+                gain: 0.5,
+                tone: 0.5,
+                level: 0.5,
+            },
+            amp: AmpParams {
+                enabled: true,
+                model: AmpModel::Clean,
+                gain: 2.8,
+                bass: 5.2,
+                mid: 5.8,
+                treble: 6.8,
+                presence: 6.4,
+                master: 6.8,
+            },
+            cab: CabParams {
+                enabled: true,
+                model: CabModel::Vintage2x12Open,
+                low_cut_hz: 75.0,
+                high_cut_hz: 10200.0,
+                mic_axis: 0.20,
+                level: 0.76,
+            },
+            eq: EqParams {
+                enabled: true,
+                bands_db: [-1.0, 0.5, -0.5, 0.5, 1.0, 1.5, 2.0, 1.5, 0.5],
+            },
+            chorus: ChorusParams {
+                enabled: true,
+                rate_hz: 0.65,
+                depth: 0.38,
+                mix: 0.30,
+            },
+            phaser: PhaserParams {
+                enabled: false,
+                rate_hz: 0.4,
+                depth: 0.4,
+                feedback: 0.3,
+                mix: 0.25,
+            },
+            slicer: SlicerParams {
+                enabled: false,
+                bpm: 120.0,
+                depth: 0.6,
+                shape: 0.4,
+            },
+            delay: DelayParams {
+                enabled: true,
+                time_ms: 410.0,
+                feedback: 0.32,
+                tone: 0.58,
+                mix: 0.24,
+                ping_pong: true,
+            },
+            reverb: ReverbParams {
+                enabled: true,
+                decay: 0.68,
+                damping: 0.40,
+                mix: 0.32,
+            },
+        }
+    }
 }
 
 pub fn factory_presets() -> Vec<Preset> {
@@ -797,6 +979,16 @@ pub fn factory_presets() -> Vec<Preset> {
             name: "Muse - Map of the Problematique".into(),
             category: "Artist".into(),
             params: RigParams::preset_muse_map_of_the_problematique(),
+        },
+        Preset {
+            name: "Death - Symbolic Distortion".into(),
+            category: "Artist".into(),
+            params: RigParams::preset_death_distortion(),
+        },
+        Preset {
+            name: "Death - Voice of the Soul Clean".into(),
+            category: "Artist".into(),
+            params: RigParams::preset_death_clean(),
         },
     ]
 }
