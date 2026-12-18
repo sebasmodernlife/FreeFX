@@ -2,11 +2,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{BufferSize, SampleFormat, SampleRate, Stream, StreamConfig};
+use cpal::{BufferSize, SampleFormat, Stream, StreamConfig};
 use freefx_dsp::{GuitarChain, MeterSnapshot, RigParams};
 use rtrb::RingBuffer;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+fn device_name(d: &cpal::Device) -> Option<String> {
+    d.description().ok().map(|desc| desc.name().to_string())
+}
 
 #[derive(Debug, Error)]
 pub enum AudioError {
@@ -133,8 +137,8 @@ pub struct AvailableDevices {
 
 pub fn list_audio_devices() -> AvailableDevices {
     let host = cpal::default_host();
-    let default_in = host.default_input_device().and_then(|d| d.name().ok());
-    let default_out = host.default_output_device().and_then(|d| d.name().ok());
+    let default_in = host.default_input_device().and_then(|d| device_name(&d));
+    let default_out = host.default_output_device().and_then(|d| device_name(&d));
 
     let mut inputs: Vec<AudioDeviceInfo> = Vec::new();
     let mut outputs: Vec<AudioDeviceInfo> = Vec::new();
@@ -155,7 +159,7 @@ pub fn list_audio_devices() -> AvailableDevices {
     // Enumerate via input_devices() / output_devices()
     if let Ok(devs) = host.input_devices() {
         for d in devs {
-            if let Ok(name) = d.name() {
+            if let Some(name) = device_name(&d) {
                 let ch = d.default_input_config().map(|c| c.channels()).unwrap_or(1);
                 let is_def = default_in.as_deref() == Some(name.as_str());
                 push_unique(&mut inputs, name, ch, is_def);
@@ -165,7 +169,7 @@ pub fn list_audio_devices() -> AvailableDevices {
 
     if let Ok(devs) = host.output_devices() {
         for d in devs {
-            if let Ok(name) = d.name() {
+            if let Some(name) = device_name(&d) {
                 let ch = d.default_output_config().map(|c| c.channels()).unwrap_or(2);
                 let is_def = default_out.as_deref() == Some(name.as_str());
                 push_unique(&mut outputs, name, ch, is_def);
@@ -173,11 +177,10 @@ pub fn list_audio_devices() -> AvailableDevices {
         }
     }
 
-    // Also scan host.devices() to catch macOS CoreAudio devices (HDMI, headphones, USB interfaces,
-    // aggregate/virtual devices) that sometimes only expose default_*_config().
+    // Also scan host.devices() to catch macOS CoreAudio devices
     if let Ok(devs) = host.devices() {
         for d in devs {
-            let Ok(name) = d.name() else { continue };
+            let Some(name) = device_name(&d) else { continue };
             if let Ok(cfg) = d.default_input_config() {
                 let is_def = default_in.as_deref() == Some(name.as_str());
                 push_unique(&mut inputs, name.clone(), cfg.channels(), is_def);
@@ -354,11 +357,11 @@ impl AudioEngine {
         let in_device = if let Some(ref name) = self.config.input_device {
             host.input_devices()
                 .ok()
-                .and_then(|mut devs| devs.find(|d| d.name().ok().as_deref() == Some(name.as_str())))
+                .and_then(|mut devs| devs.find(|d| device_name(d).as_deref() == Some(name.as_str())))
                 .or_else(|| {
                     host.devices().ok().and_then(|mut devs| {
                         devs.find(|d| {
-                            d.name().ok().as_deref() == Some(name.as_str())
+                            device_name(d).as_deref() == Some(name.as_str())
                                 && d.default_input_config().is_ok()
                         })
                     })
@@ -371,11 +374,11 @@ impl AudioEngine {
         let out_device = if let Some(ref name) = self.config.output_device {
             host.output_devices()
                 .ok()
-                .and_then(|mut devs| devs.find(|d| d.name().ok().as_deref() == Some(name.as_str())))
+                .and_then(|mut devs| devs.find(|d| device_name(d).as_deref() == Some(name.as_str())))
                 .or_else(|| {
                     host.devices().ok().and_then(|mut devs| {
                         devs.find(|d| {
-                            d.name().ok().as_deref() == Some(name.as_str())
+                            device_name(d).as_deref() == Some(name.as_str())
                                 && d.default_output_config().is_ok()
                         })
                     })
@@ -391,7 +394,7 @@ impl AudioEngine {
             .map_err(|e| AudioError::Device(e.to_string()))?;
 
         // Choose requested sample rate if supported, else fallback to device default
-        let desired_sr = SampleRate(self.config.sample_rate);
+        let desired_sr = self.config.sample_rate;
         let out_supported = out_device
             .supported_output_configs()
             .ok()
@@ -406,14 +409,14 @@ impl AudioEngine {
         let sample_rate = if out_supported.is_some() {
             self.config.sample_rate
         } else {
-            out_default.sample_rate().0
+            out_default.sample_rate()
         };
         self.active_sample_rate = sample_rate;
 
         let out_channels = out_default.channels().max(1);
         let out_config = StreamConfig {
             channels: out_channels,
-            sample_rate: SampleRate(sample_rate),
+            sample_rate,
             buffer_size: BufferSize::Fixed(self.config.buffer_size),
         };
 
@@ -424,18 +427,18 @@ impl AudioEngine {
         // Input stream (optional so demo mode still works even if no mic/interface is attached)
         let mut in_name = String::from("None");
         if let Some(in_dev) = in_device {
-            in_name = in_dev.name().unwrap_or_else(|_| "Input".into());
+            in_name = device_name(&in_dev).unwrap_or_else(|| "Input".into());
             if let Ok(in_default) = in_dev.default_input_config() {
                 let in_channels = in_default.channels() as usize;
                 let primary_cfg = StreamConfig {
                     channels: in_default.channels(),
-                    sample_rate: SampleRate(sample_rate),
+                    sample_rate,
                     buffer_size: BufferSize::Fixed(self.config.buffer_size),
                 };
                 let fallback_cfg: StreamConfig = in_default.into();
                 let ch_mode = self.config.input_channel;
 
-                let try_build_input = |cfg: &StreamConfig| {
+                let try_build_input = |cfg: StreamConfig| {
                     let (mut producer, consumer) = RingBuffer::<f32>::new(ring_capacity);
                     let err_fn = |err| log::error!("Input stream error: {err}");
                     let stream = in_dev.build_input_stream(
@@ -468,9 +471,9 @@ impl AudioEngine {
                     stream.map(|s| (s, consumer))
                 };
 
-                let built = try_build_input(&primary_cfg).or_else(|e| {
+                let built = try_build_input(primary_cfg).or_else(|e| {
                     log::warn!("Primary input config failed ({e}), retrying device default");
-                    try_build_input(&fallback_cfg)
+                    try_build_input(fallback_cfg)
                 });
 
                 match built {
@@ -496,19 +499,19 @@ impl AudioEngine {
         let out_default_cfg: StreamConfig = out_default.into();
         let fallback_default_buf_cfg = StreamConfig {
             channels: out_channels,
-            sample_rate: SampleRate(sample_rate),
+            sample_rate,
             buffer_size: BufferSize::Default,
         };
 
         let out_mode = self.config.output_channel;
         let ring_consumer = Arc::new(Mutex::new(Some(consumer)));
 
-        let try_build_output = |cfg: &StreamConfig| -> Result<Stream, cpal::BuildStreamError> {
+        let try_build_output = |cfg: StreamConfig| -> Result<Stream, cpal::Error> {
             let params_arc = Arc::clone(&self.params);
             let meters_arc = Arc::clone(&self.meters);
             let demo_arc = Arc::clone(&self.demo_mode);
             let consumer_holder = Arc::clone(&ring_consumer);
-            let sr = cfg.sample_rate.0 as f32;
+            let sr = cfg.sample_rate as f32;
             let out_ch = cfg.channels as usize;
             let mut chain = GuitarChain::new(sr);
             let mut local_params = params_arc.lock().map(|g| g.clone()).unwrap_or_default();
@@ -609,15 +612,15 @@ impl AudioEngine {
             )
         };
 
-        let out_stream = try_build_output(&out_config)
+        let out_stream = try_build_output(out_config)
             .or_else(|e| {
                 log::warn!("Fixed output buffer failed ({e}), retrying default buffer size");
-                try_build_output(&fallback_default_buf_cfg)
+                try_build_output(fallback_default_buf_cfg)
             })
             .or_else(|e| {
                 log::warn!("Requested output rate failed ({e}), retrying device default config");
-                self.active_sample_rate = out_default_cfg.sample_rate.0;
-                try_build_output(&out_default_cfg)
+                self.active_sample_rate = out_default_cfg.sample_rate;
+                try_build_output(out_default_cfg)
             })
             .map_err(|e| AudioError::BuildStream(e.to_string()))?;
 
@@ -625,7 +628,7 @@ impl AudioEngine {
             .play()
             .map_err(|e| AudioError::PlayStream(e.to_string()))?;
 
-        let out_name = out_device.name().unwrap_or_else(|_| "Output".into());
+        let out_name = device_name(&out_device).unwrap_or_else(|| "Output".into());
         self._out_stream = Some(out_stream);
         self.is_running = true;
         self.status_message = format!(

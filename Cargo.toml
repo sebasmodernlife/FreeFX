@@ -15,7 +15,7 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
-cpal = "0.15"
+cpal = "0.18"
 rtrb = "0.3"
 eframe = "0.31"
 egui = "0.31"
