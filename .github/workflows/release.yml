@@ -20,9 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-latest
             artifact_name: FreeFX-macos-arm64
-          - os: ubuntu-24.04
+          - os: ubuntu-latest
             artifact_name: FreeFX-linux-x86_64
 
     steps:
