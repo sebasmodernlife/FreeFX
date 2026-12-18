@@ -5,6 +5,8 @@ members = [
     "crates/freefx-audio",
     "crates/freefx-gui",
     "crates/freefx-app",
+    "crates/freefx-plugin",
+    "xtask",
 ]
 
 [workspace.package]

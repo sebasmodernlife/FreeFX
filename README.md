@@ -5,7 +5,7 @@
 ## Características Principales
 
 - **Cadena de señal en tiempo real (DSP lock-free)**:
-  - **Input Stage & Noise Gate**: Ganancia de entrada, puerta de ruido suave y selector de canal de entrada (**Ch 1 / Ch 2 / Stereo** — pensado especialmente para interfaces como la **Behringer U-Phoria UM2**, donde la guitarra se conecta en `Inst 2`).
+  - **Input Stage, Transpose & Noise Gate**: Ganancia de entrada, **Transpose (-12 a +12 semitonos)** estilo Neural DSP para cambiar de afinación al vuelo, puerta de ruido suave y selector de canal de entrada (**Ch 1 / Ch 2 / Stereo**) y de salida (**Stereo 1&2 / Mono L / Mono R / Dual Mono / Stereo 3&4**).
   - **Afinador Cromático (Tuner)**: Detección de pitch en tiempo real (algoritmo YIN), indicador visual de afinación en cents, modo *Mute* y calibración de referencia (`A4 = 440 Hz`).
   - **Pre-FX (Stompboxes)**:
     - **Compressor** (Sustain, Attack, Mix, Level)
@@ -22,9 +22,12 @@
   - **Post-FX (Modulación y Tiempo)**:
     - **Chorus** estéreo (Rate, Depth, Mix)
     - **Phaser** de 4 etapas (Rate, Depth, Feedback, Mix)
+    - **Synth Slicer / Tremolo** sincronizado a BPM en semicorcheas (ideal para *Map of the Problematique*)
     - **Stereo Delay** con Ping-Pong (Time ms, Feedback, Tone, Mix)
     - **Stereo Reverb** (Decay, Damping, Mix)
-  - **Presets**: Presets de fábrica integrados + guardado/carga en JSON.
+  - **Presets**: 6 presets de fábrica (incluyendo **Muse - Map of the Problematique**) + guardado/carga en JSON.
+- **Plugin DAW nativo (VST3 y CLAP para Reaper / Ableton / Bitwig / Ardour)**:
+  - Crate `freefx-plugin` construido con `nih-plug` reutilizando 100% el motor `freefx-dsp`, listo para empaquetar como `.vst3` y `.clap`.
 - **Motor de Audio Multiplataforma (`cpal` + `rtrb`)**:
   - Soporte nativo para **CoreAudio (macOS)** y **ALSA / JACK / PipeWire (Linux)**.
   - Selección independiente de dispositivo de entrada y salida, tamaño de buffer (`64`, `128`, `256`, `512`, `1024`), frecuencia de muestreo (`44.1 kHz`, `48 kHz`, `96 kHz`) y cálculo de latencia estimada en milisegundos.
@@ -46,20 +49,35 @@
 ```
 FreeFX/
 ├── crates/
-│   ├── freefx-dsp/     # Motor DSP puro (efectos, amps, cab sim, EQ, tuner, presets)
+│   ├── freefx-dsp/     # Motor DSP puro (Transpose, efectos, amps, cab sim, EQ, tuner, presets)
 │   ├── freefx-audio/   # Motor de audio real-time (cpal + ring buffer lock-free)
 │   ├── freefx-gui/     # Interfaz gráfica estilo Neural DSP (eframe/egui)
-│   └── freefx-app/     # Aplicación standalone de escritorio (Mac/Linux)
+│   ├── freefx-app/     # Aplicación standalone de escritorio (Mac/Linux)
+│   └── freefx-plugin/  # Plugin VST3 y CLAP para Reaper y otros DAWs (nih-plug)
+├── xtask/              # Empaquetador automático de bundles .vst3 y .clap
+├── bundler.toml
 └── Cargo.toml
 ```
 
 ## Compilar y Ejecutar
 
 ```bash
-# Modo release (recomendado para audio de baja latencia)
+# 1. Aplicación Standalone (modo release recomendado para baja latencia)
 cargo run --release -p freefx-app
 
-# Ejecutar pruebas unitarias del motor DSP
+# 2. Compilar y empaquetar plugins VST3 y CLAP para Reaper
+cargo run -p xtask -- bundle freefx-plugin --release
+
+# 3. Instalar en Reaper (macOS)
+cp -R target/bundled/FreeFX.vst3 ~/Library/Audio/Plug-Ins/VST3/
+cp -R target/bundled/FreeFX.clap ~/Library/Audio/Plug-Ins/CLAP/
+
+# 4. Instalar en Reaper (Linux)
+mkdir -p ~/.vst3 ~/.clap
+cp -R target/bundled/FreeFX.vst3 ~/.vst3/
+cp -R target/bundled/FreeFX.clap ~/.clap/
+
+# 5. Ejecutar pruebas unitarias del motor DSP
 cargo test
 ```
 
@@ -75,6 +93,8 @@ sudo apt install libasound2-dev libgtk-3-dev libxcb-render0-dev libxcb-shape0-de
 - [x] Motor DSP completo (Gate, Tuner YIN, Comp, OD, Fuzz, 3 Amps, Cab Sim, 9-Band EQ, Chorus, Phaser, Delay, Reverb)
 - [x] Motor de audio CoreAudio/ALSA con selección de dispositivo, canal (UM2 Inst 2), buffer y sample rate
 - [x] Interfaz gráfica estilo Neural DSP con perillas rotativas, vúmetros, afinador y gestor de presets
+- [x] Exportación como plugin DAW (**CLAP / VST3**) reutilizando `freefx-dsp` con `nih-plug` para Reaper
+- [x] Transpose (-12 a +12 semitonos), Slicer rítmico y preset *Muse - Map of the Problematique*
 - [ ] Carga de Impulse Responses (`.wav`) externos mediante convolución FFT
-- [ ] Exportación como plugin DAW (**CLAP / VST3 / AU**) reutilizando `freefx-dsp` con `nih-plug`
+- [ ] GUI embebida dentro del plugin VST3/CLAP (actualmente usa los controles nativos automatizables del DAW)
 - [ ] Soporte MIDI (cambio de presets y control de pedal de expresión/wah)
