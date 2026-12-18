@@ -55,7 +55,7 @@ impl FreeFxApp {
         let devices = list_audio_devices();
         let mut audio_config = AudioConfig::default();
 
-        // Auto-select Behringer UM2 ("USB Audio CODEC") if present!
+        // Auto-select Behringer UM2 ("USB Audio CODEC") if present, and show explicit output device
         if let Some(um2_in) = devices
             .inputs
             .iter()
@@ -63,6 +63,14 @@ impl FreeFxApp {
         {
             audio_config.input_device = Some(um2_in.name.clone());
             audio_config.input_channel = InputChannelMode::Channel2;
+        } else if let Some(ref def_in) = devices.default_input {
+            audio_config.input_device = Some(def_in.clone());
+        }
+
+        if let Some(ref def_out) = devices.default_output {
+            audio_config.output_device = Some(def_out.clone());
+        } else if let Some(first_out) = devices.outputs.first() {
+            audio_config.output_device = Some(first_out.name.clone());
         }
 
         let draft_audio_config = audio_config.clone();
@@ -954,14 +962,14 @@ impl FreeFxApp {
                     .spacing([14.0, 10.0])
                     .show(ui, |ui| {
                         // Input Device
-                        ui.label("Input Device:");
+                        ui.label(format!("Input Device ({}):", self.devices.inputs.len()));
                         let in_label = self
                             .draft_audio_config
                             .input_device
                             .as_deref()
                             .unwrap_or("System Default");
                         egui::ComboBox::from_id_salt("in_dev_cb")
-                            .width(270.0)
+                            .width(290.0)
                             .selected_text(in_label)
                             .show_ui(ui, |ui| {
                                 if ui
@@ -972,7 +980,12 @@ impl FreeFxApp {
                                 }
                                 for dev in &self.devices.inputs {
                                     let sel = self.draft_audio_config.input_device.as_deref() == Some(dev.name.as_str());
-                                    if ui.selectable_label(sel, &dev.name).clicked() {
+                                    let display = if dev.is_default {
+                                        format!("{} ({} ch) [Default]", dev.name, dev.channels)
+                                    } else {
+                                        format!("{} ({} ch)", dev.name, dev.channels)
+                                    };
+                                    if ui.selectable_label(sel, display).clicked() {
                                         self.draft_audio_config.input_device = Some(dev.name.clone());
                                     }
                                 }
@@ -982,7 +995,7 @@ impl FreeFxApp {
                         // Input Channel
                         ui.label("Input Channel:");
                         egui::ComboBox::from_id_salt("in_ch_cb")
-                            .width(270.0)
+                            .width(290.0)
                             .selected_text(self.draft_audio_config.input_channel.label())
                             .show_ui(ui, |ui| {
                                 for mode in InputChannelMode::ALL {
@@ -997,14 +1010,14 @@ impl FreeFxApp {
                         ui.end_row();
 
                         // Output Device
-                        ui.label("Output Device:");
+                        ui.label(format!("Output Device ({}):", self.devices.outputs.len()));
                         let out_label = self
                             .draft_audio_config
                             .output_device
                             .as_deref()
                             .unwrap_or("System Default");
                         egui::ComboBox::from_id_salt("out_dev_cb")
-                            .width(270.0)
+                            .width(290.0)
                             .selected_text(out_label)
                             .show_ui(ui, |ui| {
                                 if ui
@@ -1015,7 +1028,12 @@ impl FreeFxApp {
                                 }
                                 for dev in &self.devices.outputs {
                                     let sel = self.draft_audio_config.output_device.as_deref() == Some(dev.name.as_str());
-                                    if ui.selectable_label(sel, &dev.name).clicked() {
+                                    let display = if dev.is_default {
+                                        format!("{} ({} ch) [Default]", dev.name, dev.channels)
+                                    } else {
+                                        format!("{} ({} ch)", dev.name, dev.channels)
+                                    };
+                                    if ui.selectable_label(sel, display).clicked() {
                                         self.draft_audio_config.output_device = Some(dev.name.clone());
                                     }
                                 }
@@ -1025,7 +1043,7 @@ impl FreeFxApp {
                         // Output Channel
                         ui.label("Output Channel:");
                         egui::ComboBox::from_id_salt("out_ch_cb")
-                            .width(270.0)
+                            .width(290.0)
                             .selected_text(self.draft_audio_config.output_channel.label())
                             .show_ui(ui, |ui| {
                                 for mode in OutputChannelMode::ALL {

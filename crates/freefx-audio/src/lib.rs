@@ -119,6 +119,7 @@ impl AudioConfig {
 #[derive(Debug, Clone)]
 pub struct AudioDeviceInfo {
     pub name: String,
+    pub channels: u16,
     pub is_default: bool,
 }
 
@@ -126,42 +127,77 @@ pub struct AudioDeviceInfo {
 pub struct AvailableDevices {
     pub inputs: Vec<AudioDeviceInfo>,
     pub outputs: Vec<AudioDeviceInfo>,
+    pub default_input: Option<String>,
+    pub default_output: Option<String>,
 }
 
 pub fn list_audio_devices() -> AvailableDevices {
     let host = cpal::default_host();
-    let default_in = host
-        .default_input_device()
-        .and_then(|d| d.name().ok());
-    let default_out = host
-        .default_output_device()
-        .and_then(|d| d.name().ok());
+    let default_in = host.default_input_device().and_then(|d| d.name().ok());
+    let default_out = host.default_output_device().and_then(|d| d.name().ok());
 
-    let inputs = host
-        .input_devices()
-        .map(|devs| {
-            devs.filter_map(|d| d.name().ok())
-                .map(|name| AudioDeviceInfo {
-                    is_default: default_in.as_deref() == Some(name.as_str()),
-                    name,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut inputs: Vec<AudioDeviceInfo> = Vec::new();
+    let mut outputs: Vec<AudioDeviceInfo> = Vec::new();
 
-    let outputs = host
-        .output_devices()
-        .map(|devs| {
-            devs.filter_map(|d| d.name().ok())
-                .map(|name| AudioDeviceInfo {
-                    is_default: default_out.as_deref() == Some(name.as_str()),
-                    name,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let push_unique = |list: &mut Vec<AudioDeviceInfo>, name: String, channels: u16, is_default: bool| {
+        if let Some(existing) = list.iter_mut().find(|d| d.name == name) {
+            existing.channels = existing.channels.max(channels);
+            existing.is_default |= is_default;
+        } else {
+            list.push(AudioDeviceInfo {
+                name,
+                channels,
+                is_default,
+            });
+        }
+    };
 
-    AvailableDevices { inputs, outputs }
+    // Enumerate via input_devices() / output_devices()
+    if let Ok(devs) = host.input_devices() {
+        for d in devs {
+            if let Ok(name) = d.name() {
+                let ch = d.default_input_config().map(|c| c.channels()).unwrap_or(1);
+                let is_def = default_in.as_deref() == Some(name.as_str());
+                push_unique(&mut inputs, name, ch, is_def);
+            }
+        }
+    }
+
+    if let Ok(devs) = host.output_devices() {
+        for d in devs {
+            if let Ok(name) = d.name() {
+                let ch = d.default_output_config().map(|c| c.channels()).unwrap_or(2);
+                let is_def = default_out.as_deref() == Some(name.as_str());
+                push_unique(&mut outputs, name, ch, is_def);
+            }
+        }
+    }
+
+    // Also scan host.devices() to catch macOS CoreAudio devices (HDMI, headphones, USB interfaces,
+    // aggregate/virtual devices) that sometimes only expose default_*_config().
+    if let Ok(devs) = host.devices() {
+        for d in devs {
+            let Ok(name) = d.name() else { continue };
+            if let Ok(cfg) = d.default_input_config() {
+                let is_def = default_in.as_deref() == Some(name.as_str());
+                push_unique(&mut inputs, name.clone(), cfg.channels(), is_def);
+            }
+            if let Ok(cfg) = d.default_output_config() {
+                let is_def = default_out.as_deref() == Some(name.as_str());
+                push_unique(&mut outputs, name, cfg.channels(), is_def);
+            }
+        }
+    }
+
+    inputs.sort_by(|a, b| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name)));
+    outputs.sort_by(|a, b| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name)));
+
+    AvailableDevices {
+        inputs,
+        outputs,
+        default_input: default_in,
+        default_output: default_out,
+    }
 }
 
 /// Simple Karplus-Strong plucked guitar string synth for testing presets without a guitar plugged in.
@@ -317,8 +353,16 @@ impl AudioEngine {
 
         let in_device = if let Some(ref name) = self.config.input_device {
             host.input_devices()
-                .map_err(|e| AudioError::Device(e.to_string()))?
-                .find(|d| d.name().ok().as_deref() == Some(name.as_str()))
+                .ok()
+                .and_then(|mut devs| devs.find(|d| d.name().ok().as_deref() == Some(name.as_str())))
+                .or_else(|| {
+                    host.devices().ok().and_then(|mut devs| {
+                        devs.find(|d| {
+                            d.name().ok().as_deref() == Some(name.as_str())
+                                && d.default_input_config().is_ok()
+                        })
+                    })
+                })
                 .or_else(|| host.default_input_device())
         } else {
             host.default_input_device()
@@ -326,13 +370,21 @@ impl AudioEngine {
 
         let out_device = if let Some(ref name) = self.config.output_device {
             host.output_devices()
-                .map_err(|e| AudioError::Device(e.to_string()))?
-                .find(|d| d.name().ok().as_deref() == Some(name.as_str()))
-                .or_else(|| host.default_output_device())
+                .ok()
+                .and_then(|mut devs| devs.find(|d| d.name().ok().as_deref() == Some(name.as_str())))
+                .or_else(|| {
+                    host.devices().ok().and_then(|mut devs| {
+                        devs.find(|d| {
+                            d.name().ok().as_deref() == Some(name.as_str())
+                                && d.default_output_config().is_ok()
+                        })
+                    })
+                })
+                .ok_or_else(|| AudioError::Device(format!("Output device '{name}' not found")))?
         } else {
             host.default_output_device()
-        }
-        .ok_or(AudioError::NoOutputDevice)?;
+                .ok_or(AudioError::NoOutputDevice)?
+        };
 
         let out_default = out_device
             .default_output_config()
@@ -438,26 +490,41 @@ impl AudioEngine {
         }
 
         let (_, dummy_consumer) = RingBuffer::<f32>::new(16);
-        let mut consumer = consumer_opt.unwrap_or(dummy_consumer);
+        let consumer = consumer_opt.unwrap_or(dummy_consumer);
 
-        // Output stream + DSP Processing
-        let params_arc = Arc::clone(&self.params);
-        let meters_arc = Arc::clone(&self.meters);
-        let demo_arc = Arc::clone(&self.demo_mode);
-        let mut chain = GuitarChain::new(sample_rate as f32);
-        let mut local_params = params_arc
-            .lock()
-            .map(|g| g.clone())
-            .unwrap_or_default();
-        let mut demo_pluck = DemoPluck::new(sample_rate as f32);
-        let out_ch = out_channels as usize;
+        // Output stream + DSP Processing (with fallback if output device rejects fixed buffer size)
+        let out_default_cfg: StreamConfig = out_default.into();
+        let fallback_default_buf_cfg = StreamConfig {
+            channels: out_channels,
+            sample_rate: SampleRate(sample_rate),
+            buffer_size: BufferSize::Default,
+        };
+
         let out_mode = self.config.output_channel;
+        let ring_consumer = Arc::new(Mutex::new(Some(consumer)));
 
-        let err_fn = |err| log::error!("Output stream error: {err}");
-        let out_stream = out_device
-            .build_output_stream(
-                &out_config,
+        let try_build_output = |cfg: &StreamConfig| -> Result<Stream, cpal::BuildStreamError> {
+            let params_arc = Arc::clone(&self.params);
+            let meters_arc = Arc::clone(&self.meters);
+            let demo_arc = Arc::clone(&self.demo_mode);
+            let consumer_holder = Arc::clone(&ring_consumer);
+            let sr = cfg.sample_rate.0 as f32;
+            let out_ch = cfg.channels as usize;
+            let mut chain = GuitarChain::new(sr);
+            let mut local_params = params_arc.lock().map(|g| g.clone()).unwrap_or_default();
+            let mut demo_pluck = DemoPluck::new(sr);
+            let mut local_consumer: Option<rtrb::Consumer<f32>> = None;
+
+            let err_fn = |err| log::error!("Output stream error: {err}");
+            out_device.build_output_stream(
+                cfg,
                 move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                    if local_consumer.is_none()
+                        && let Ok(mut guard) = consumer_holder.try_lock()
+                    {
+                        local_consumer = guard.take();
+                    }
+
                     // Non-blocking parameter sync on audio thread
                     if let Ok(guard) = params_arc.try_lock() {
                         local_params = guard.clone();
@@ -465,19 +532,23 @@ impl AudioEngine {
 
                     let use_demo = demo_arc.load(Ordering::Relaxed);
 
-                    // Prevent excessive ring buffer drift (keep latency low)
-                    let max_queued = (sample_rate as usize / 25).max(512);
-                    while consumer.slots() > max_queued {
-                        let _ = consumer.pop();
+                    if let Some(ref mut cons) = local_consumer {
+                        let max_queued = (sr as usize / 25).max(512);
+                        while cons.slots() > max_queued {
+                            let _ = cons.pop();
+                        }
                     }
 
-                    for frame in data.chunks_mut(out_ch) {
+                    for frame in data.chunks_mut(out_ch.max(1)) {
                         let mono_in = if use_demo {
-                            // Drain live input so ring doesn't stall
-                            let _ = consumer.pop();
+                            if let Some(ref mut cons) = local_consumer {
+                                let _ = cons.pop();
+                            }
                             demo_pluck.next_sample()
+                        } else if let Some(ref mut cons) = local_consumer {
+                            cons.pop().unwrap_or(0.0)
                         } else {
-                            consumer.pop().unwrap_or(0.0)
+                            0.0
                         };
 
                         let (l, r) = chain.process_sample(mono_in, &local_params);
@@ -536,6 +607,18 @@ impl AudioEngine {
                 err_fn,
                 None,
             )
+        };
+
+        let out_stream = try_build_output(&out_config)
+            .or_else(|e| {
+                log::warn!("Fixed output buffer failed ({e}), retrying default buffer size");
+                try_build_output(&fallback_default_buf_cfg)
+            })
+            .or_else(|e| {
+                log::warn!("Requested output rate failed ({e}), retrying device default config");
+                self.active_sample_rate = out_default_cfg.sample_rate.0;
+                try_build_output(&out_default_cfg)
+            })
             .map_err(|e| AudioError::BuildStream(e.to_string()))?;
 
         out_stream
@@ -547,7 +630,7 @@ impl AudioEngine {
         self.is_running = true;
         self.status_message = format!(
             "Active • In: {in_name} → Out: {out_name} • {} Hz / {} smp (~{:.1} ms)",
-            sample_rate,
+            self.active_sample_rate,
             self.config.buffer_size,
             self.config.estimated_latency_ms()
         );
