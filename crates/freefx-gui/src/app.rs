@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
 use egui::{Align, Color32, CornerRadius, Frame, Layout, Margin, RichText, Stroke, Ui, pos2, vec2};
-use freefx_audio::{AudioConfig, AudioEngine, AvailableDevices, InputChannelMode, list_audio_devices};
+use freefx_audio::{
+    AudioConfig, AudioEngine, AvailableDevices, InputChannelMode, OutputChannelMode,
+    list_audio_devices,
+};
 use freefx_dsp::{
     AmpModel, CabModel, EQ_BAND_LABELS, MeterSnapshot, Preset, RigParams, factory_presets,
 };
@@ -258,6 +261,48 @@ impl FreeFxApp {
 
             ui.separator();
 
+            // Neural DSP-style Transpose Control (-12 to +12 semitones)
+            ui.vertical(|ui| {
+                let st = self.params.transpose_semitones;
+                let active = st != 0;
+                ui.label(
+                    RichText::new("TRANSPOSE")
+                        .size(9.5)
+                        .strong()
+                        .color(if active { ACCENT_CYAN } else { TEXT_MUTED }),
+                );
+                ui.horizontal(|ui| {
+                    if ui.small_button("−").clicked() {
+                        self.params.transpose_semitones = (st - 1).max(-12);
+                    }
+                    let label = if st > 0 {
+                        format!("+{st} st")
+                    } else {
+                        format!("{st} st")
+                    };
+                    let val_btn = egui::Button::new(
+                        RichText::new(label)
+                            .strong()
+                            .size(11.5)
+                            .color(if active { Color32::BLACK } else { TEXT_PRIMARY }),
+                    )
+                    .fill(if active { ACCENT_CYAN } else { PANEL_ELEVATED })
+                    .min_size(vec2(46.0, 20.0));
+                    if ui
+                        .add(val_btn)
+                        .on_hover_text("Click to reset to 0 st (range: -12 to +12 semitones)")
+                        .clicked()
+                    {
+                        self.params.transpose_semitones = 0;
+                    }
+                    if ui.small_button("+").clicked() {
+                        self.params.transpose_semitones = (st + 1).min(12);
+                    }
+                });
+            });
+
+            ui.separator();
+
             // Preset Selector
             ui.vertical(|ui| {
                 ui.horizontal(|ui| {
@@ -397,6 +442,7 @@ impl FreeFxApp {
                 "5. POST-FX RACK",
                 self.params.chorus.enabled
                     || self.params.phaser.enabled
+                    || self.params.slicer.enabled
                     || self.params.delay.enabled
                     || self.params.reverb.enabled,
                 ACCENT_VIOLET,
@@ -757,6 +803,51 @@ impl FreeFxApp {
                 });
             });
         });
+
+        ui.add_space(12.0);
+
+        // Rhythmic Slicer / Tremolo (16th-note BPM synced, signature Muse synth-chopper)
+        pedal_frame(
+            ui,
+            "SYNTH SLICER / TREMOLO",
+            "16TH-NOTE BPM CHOPPER (MAP OF THE PROBLEMATIQUE)",
+            ACCENT_EMERALD,
+            &mut self.params.slicer.enabled,
+            |ui| {
+                ui.columns(3, |c| {
+                    rotary_knob(
+                        &mut c[0],
+                        "TEMPO",
+                        &mut self.params.slicer.bpm,
+                        60.0..=220.0,
+                        125.0,
+                        ACCENT_EMERALD,
+                        60.0,
+                        " BPM",
+                    );
+                    rotary_knob(
+                        &mut c[1],
+                        "DEPTH",
+                        &mut self.params.slicer.depth,
+                        0.0..=1.0,
+                        0.85,
+                        ACCENT_EMERALD,
+                        60.0,
+                        "",
+                    );
+                    rotary_knob(
+                        &mut c[2],
+                        "SHAPE",
+                        &mut self.params.slicer.shape,
+                        0.0..=1.0,
+                        0.85,
+                        ACCENT_GOLD,
+                        60.0,
+                        "",
+                    );
+                });
+            },
+        );
     }
 
     fn render_tuner_window(&mut self, ctx: &egui::Context, meters: MeterSnapshot) {
@@ -926,6 +1017,23 @@ impl FreeFxApp {
                                     let sel = self.draft_audio_config.output_device.as_deref() == Some(dev.name.as_str());
                                     if ui.selectable_label(sel, &dev.name).clicked() {
                                         self.draft_audio_config.output_device = Some(dev.name.clone());
+                                    }
+                                }
+                            });
+                        ui.end_row();
+
+                        // Output Channel
+                        ui.label("Output Channel:");
+                        egui::ComboBox::from_id_salt("out_ch_cb")
+                            .width(270.0)
+                            .selected_text(self.draft_audio_config.output_channel.label())
+                            .show_ui(ui, |ui| {
+                                for mode in OutputChannelMode::ALL {
+                                    if ui
+                                        .selectable_label(self.draft_audio_config.output_channel == mode, mode.label())
+                                        .clicked()
+                                    {
+                                        self.draft_audio_config.output_channel = mode;
                                     }
                                 }
                             });

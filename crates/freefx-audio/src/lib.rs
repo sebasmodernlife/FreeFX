@@ -48,11 +48,46 @@ impl InputChannelMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum OutputChannelMode {
+    /// Standard Stereo Out (Ch 1 = Left, Ch 2 = Right)
+    Stereo12,
+    /// Mono sum sent only to Output 1 (Left)
+    MonoCh1,
+    /// Mono sum sent only to Output 2 (Right)
+    MonoCh2,
+    /// Mono sum duplicated to both Output 1 & 2
+    DualMono,
+    /// Stereo Out on Channels 3 & 4 (for 4+ channel audio interfaces)
+    Stereo34,
+}
+
+impl OutputChannelMode {
+    pub const ALL: [OutputChannelMode; 5] = [
+        OutputChannelMode::Stereo12,
+        OutputChannelMode::MonoCh1,
+        OutputChannelMode::MonoCh2,
+        OutputChannelMode::DualMono,
+        OutputChannelMode::Stereo34,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            OutputChannelMode::Stereo12 => "Stereo (Output 1 & 2)",
+            OutputChannelMode::MonoCh1 => "Mono Left (Output 1 only)",
+            OutputChannelMode::MonoCh2 => "Mono Right (Output 2 only)",
+            OutputChannelMode::DualMono => "Dual Mono (Sum to Out 1 & 2)",
+            OutputChannelMode::Stereo34 => "Stereo (Output 3 & 4)",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AudioConfig {
     pub input_device: Option<String>,
     pub output_device: Option<String>,
     pub input_channel: InputChannelMode,
+    pub output_channel: OutputChannelMode,
     pub sample_rate: u32,
     pub buffer_size: u32,
 }
@@ -64,6 +99,7 @@ impl Default for AudioConfig {
             output_device: None,
             // Default to Channel 2 if available, or falls back gracefully to Ch 1 on mono devices
             input_channel: InputChannelMode::Channel2,
+            output_channel: OutputChannelMode::Stereo12,
             sample_rate: 48_000,
             buffer_size: 128,
         }
@@ -415,6 +451,7 @@ impl AudioEngine {
             .unwrap_or_default();
         let mut demo_pluck = DemoPluck::new(sample_rate as f32);
         let out_ch = out_channels as usize;
+        let out_mode = self.config.output_channel;
 
         let err_fn = |err| log::error!("Output stream error: {err}");
         let out_stream = out_device
@@ -444,14 +481,50 @@ impl AudioEngine {
                         };
 
                         let (l, r) = chain.process_sample(mono_in, &local_params);
-                        if frame.len() >= 2 {
-                            frame[0] = l;
-                            frame[1] = r;
-                            for extra in &mut frame[2..] {
-                                *extra = 0.0;
+                        for s in frame.iter_mut() {
+                            *s = 0.0;
+                        }
+                        let mono = 0.5 * (l + r);
+                        match out_mode {
+                            OutputChannelMode::Stereo12 => {
+                                if frame.len() >= 2 {
+                                    frame[0] = l;
+                                    frame[1] = r;
+                                } else if !frame.is_empty() {
+                                    frame[0] = mono;
+                                }
                             }
-                        } else if !frame.is_empty() {
-                            frame[0] = 0.5 * (l + r);
+                            OutputChannelMode::MonoCh1 => {
+                                if !frame.is_empty() {
+                                    frame[0] = mono;
+                                }
+                            }
+                            OutputChannelMode::MonoCh2 => {
+                                if frame.len() >= 2 {
+                                    frame[1] = mono;
+                                } else if !frame.is_empty() {
+                                    frame[0] = mono;
+                                }
+                            }
+                            OutputChannelMode::DualMono => {
+                                if frame.len() >= 2 {
+                                    frame[0] = mono;
+                                    frame[1] = mono;
+                                } else if !frame.is_empty() {
+                                    frame[0] = mono;
+                                }
+                            }
+                            OutputChannelMode::Stereo34 => {
+                                if frame.len() >= 4 {
+                                    frame[2] = l;
+                                    frame[3] = r;
+                                } else if frame.len() >= 2 {
+                                    frame[0] = l;
+                                    frame[1] = r;
+                                } else if !frame.is_empty() {
+                                    frame[0] = mono;
+                                }
+                            }
                         }
                     }
 
