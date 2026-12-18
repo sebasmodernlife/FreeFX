@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="FreeFX Cat Electric Guitar Logo">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141821"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F5A623"/>
+      <stop offset="55%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="guitarBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#232A38"/>
+      <stop offset="100%" stop-color="#131720"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outer Studio Emblem -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bgGrad)" stroke="url(#accentGrad)" stroke-width="5"/>
+
+  <!-- Subtle Soundwave Arcs -->
+  <path d="M 38 148 Q 26 128 38 108" fill="none" stroke="#22D3EE" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 218 148 Q 230 128 218 108" fill="none" stroke="#F5A623" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Electric Guitar Neck & Headstock (diagonal behind/through cat body) -->
+  <g transform="rotate(-38 128 128)">
+    <!-- Neck -->
+    <rect x="119" y="16" width="18" height="118" rx="3" fill="#2A3140" stroke="#F5A623" stroke-width="1.8"/>
+    <!-- Frets -->
+    <line x1="120" y1="54" x2="136" y2="54" stroke="#94A3B8" stroke-width="1.4"/>
+    <line x1="120" y1="68" x2="136" y2="68" stroke="#94A3B8" stroke-width="1.4"/>
+    <line x1="120" y1="82" x2="136" y2="82" stroke="#94A3B8" stroke-width="1.4"/>
+    <line x1="120" y1="96" x2="136" y2="96" stroke="#94A3B8" stroke-width="1.4"/>
+    <line x1="120" y1="110" x2="136" y2="110" stroke="#94A3B8" stroke-width="1.4"/>
+    <!-- Headstock -->
+    <path d="M 117 20 L 112 4 L 138 -2 L 142 18 Z" fill="#1B212C" stroke="#22D3EE" stroke-width="2"/>
+    <!-- Tuning Pegs -->
+    <circle cx="111" cy="8" r="2.8" fill="#F5A623"/>
+    <circle cx="114" cy="15" r="2.8" fill="#F5A623"/>
+    <circle cx="141" cy="6" r="2.8" fill="#22D3EE"/>
+    <circle cx="143" cy="13" r="2.8" fill="#22D3EE"/>
+    <!-- Strings -->
+    <line x1="124" y1="18" x2="124" y2="178" stroke="#E2E8F0" stroke-width="0.9" opacity="0.7"/>
+    <line x1="128" y1="18" x2="128" y2="178" stroke="#E2E8F0" stroke-width="1.0" opacity="0.8"/>
+    <line x1="132" y1="18" x2="132" y2="178" stroke="#E2E8F0" stroke-width="0.9" opacity="0.7"/>
+  </g>
+
+  <!-- Cat-Shaped Electric Guitar Body -->
+  <path d="
+    M 72 96
+    L 62 56
+    L 98 78
+    Q 128 70 158 78
+    L 194 56
+    L 184 96
+    C 202 114 206 146 196 172
+    C 184 204 156 218 128 218
+    C 100 218 72 204 60 172
+    C 50 146 54 114 72 96 Z"
+    fill="url(#guitarBody)"
+    stroke="url(#accentGrad)"
+    stroke-width="4.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Inner Cat Ears -->
+  <polygon points="73,88 69,66 90,80" fill="#F5A623" opacity="0.85"/>
+  <polygon points="183,88 187,66 166,80" fill="#22D3EE" opacity="0.85"/>
+
+  <!-- Glowing Feline Eyes -->
+  <path d="M 88 124 Q 100 112 112 124 Q 100 133 88 124 Z" fill="#F5A623" filter="url(#glow)"/>
+  <ellipse cx="100" cy="123" rx="2.6" ry="6.2" fill="#0B0D12"/>
+
+  <path d="M 144 124 Q 156 112 168 124 Q 156 133 144 124 Z" fill="#22D3EE" filter="url(#glow)"/>
+  <ellipse cx="156" cy="123" rx="2.6" ry="6.2" fill="#0B0D12"/>
+
+  <!-- Guitar Pick Nose -->
+  <polygon points="122,139 134,139 128,148" fill="#F5A623"/>
+
+  <!-- Cat Whiskers as Audio Wave Lines -->
+  <g stroke="#94A3B8" stroke-width="2.2" stroke-linecap="round" opacity="0.85">
+    <line x1="60" y1="142" x2="86" y2="145"/>
+    <line x1="56" y1="154" x2="86" y2="154"/>
+    <line x1="62" y1="166" x2="86" y2="162"/>
+    <line x1="196" y1="142" x2="170" y2="145"/>
+    <line x1="200" y1="154" x2="170" y2="154"/>
+    <line x1="194" y1="166" x2="170" y2="162"/>
+  </g>
+
+  <!-- Humbucker Pickup (Guitar Bridge Detail at Bottom of Cat Body) -->
+  <rect x="96" y="168" width="64" height="22" rx="6" fill="#0F131A" stroke="#F5A623" stroke-width="2"/>
+  <circle cx="106" cy="179" r="2.6" fill="#E2E8F0"/>
+  <circle cx="115" cy="179" r="2.6" fill="#E2E8F0"/>
+  <circle cx="124" cy="179" r="2.6" fill="#E2E8F0"/>
+  <circle cx="132" cy="179" r="2.6" fill="#E2E8F0"/>
+  <circle cx="141" cy="179" r="2.6" fill="#E2E8F0"/>
+  <circle cx="150" cy="179" r="2.6" fill="#E2E8F0"/>
+
+  <!-- Tone / Volume Knobs -->
+  <circle cx="112" cy="202" r="5" fill="#1E2430" stroke="#22D3EE" stroke-width="1.8"/>
+  <circle cx="144" cy="202" r="5" fill="#1E2430" stroke="#F5A623" stroke-width="1.8"/>
+</svg>

@@ -1,74 +1,82 @@
-# FreeFX — Guitar Amp & FX Suite (Rust)
+<p align="center">
+  <img src="assets/logo.svg" alt="FreeFX Logo" width="170" height="170" />
+</p>
 
-**FreeFX** es una suite de amplificadores y efectos de guitarra eléctrica de baja latencia escrita en **Rust** para **macOS** y **Linux**, inspirada en suites modernas como *Neural DSP Archetype*.
+<h1 align="center">FreeFX — Guitar Amp &amp; FX Suite</h1>
 
-## Características Principales
+<p align="center">
+  <strong>Suite open-source de amplificadores y efectos de guitarra eléctrica en tiempo real escrita en Rust para macOS y Linux.</strong><br/>
+  Standalone Desktop App + Plugins nativos <strong>VST3</strong> y <strong>CLAP</strong> para Reaper y otros DAWs.
+</p>
 
-- **Cadena de señal en tiempo real (DSP lock-free)**:
-  - **Input Stage, Transpose & Noise Gate**: Ganancia de entrada, **Transpose (-12 a +12 semitonos)** estilo Neural DSP para cambiar de afinación al vuelo, puerta de ruido suave y selector de canal de entrada (**Ch 1 / Ch 2 / Stereo**) y de salida (**Stereo 1&2 / Mono L / Mono R / Dual Mono / Stereo 3&4**).
-  - **Afinador Cromático (Tuner)**: Detección de pitch en tiempo real (algoritmo YIN), indicador visual de afinación en cents, modo *Mute* y calibración de referencia (`A4 = 440 Hz`).
-  - **Pre-FX (Stompboxes)**:
-    - **Compressor** (Sustain, Attack, Mix, Level)
-    - **Overdrive** estilo Tube Screamer (Drive, Tone, Level)
-    - **Fuzz / Distortion** asimétrico (Gain, Tone, Level)
-  - **Amplificadores (3 modelos)**:
-    - **Clean** (American Clean / Twin — alto headroom, compresión cálida)
-    - **Crunch** (British Plexi — medios presentes y saturación dinámica)
-    - **High Gain** (Modern Lead / 5150 — múltiples etapas de ganancia, graves ajustados)
-    - Controles completos: `Gain`, `Bass`, `Mid`, `Treble`, `Presence`, `Master`.
-  - **Simulador de Gabinete (Cab Sim)**:
-    - 4 modelos de gabinete (`4x12 Modern V30`, `2x12 Vintage Open`, `1x12 Tweed`, `4x12 Greenback`), control de micrófono/brillo (`Mic Position / Air`) y filtros `Low Cut` / `High Cut`.
-  - **Ecualizador Gráfico de 9 Bandas**: `63Hz`, `125Hz`, `250Hz`, `500Hz`, `1kHz`, `2kHz`, `4kHz`, `8kHz`, `16kHz`.
-  - **Post-FX (Modulación y Tiempo)**:
-    - **Chorus** estéreo (Rate, Depth, Mix)
-    - **Phaser** de 4 etapas (Rate, Depth, Feedback, Mix)
-    - **Synth Slicer / Tremolo** sincronizado a BPM en semicorcheas (ideal para *Map of the Problematique*)
-    - **Stereo Delay** con Ping-Pong (Time ms, Feedback, Tone, Mix)
-    - **Stereo Reverb** (Decay, Damping, Mix)
-  - **Presets**: 6 presets de fábrica (incluyendo **Muse - Map of the Problematique**) + guardado/carga en JSON.
-- **Plugin DAW nativo (VST3 y CLAP para Reaper / Ableton / Bitwig / Ardour)**:
-  - Crate `freefx-plugin` construido con `nih-plug` reutilizando 100% el motor `freefx-dsp`, listo para empaquetar como `.vst3` y `.clap`.
-- **Motor de Audio Multiplataforma (`cpal` + `rtrb`)**:
-  - Soporte nativo para **CoreAudio (macOS)** y **ALSA / JACK / PipeWire (Linux)**.
-  - Selección independiente de dispositivo de entrada y salida, tamaño de buffer (`64`, `128`, `256`, `512`, `1024`), frecuencia de muestreo (`44.1 kHz`, `48 kHz`, `96 kHz`) y cálculo de latencia estimada en milisegundos.
-- **Interfaz Gráfica Dark / Studio (`egui` / `eframe`)**:
-  - Perillas rotativas interactivas con arrastre vertical y doble clic para resetear, LEDs de estado, vúmetros de entrada/salida, vista por secciones (Pre-FX, Amp, Cab, EQ, Post-FX), barra de presets, afinador modal y configuración de audio.
+<p align="center">
+  <a href="https://github.com/sebasmodernlife/FreeFX/actions/workflows/ci.yml"><img src="https://github.com/sebasmodernlife/FreeFX/actions/workflows/ci.yml/badge.svg" alt="CI Status"/></a>
+  <img src="https://img.shields.io/badge/Rust-Edition%202024-orange?logo=rust" alt="Rust"/>
+  <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-22D3EE" alt="Platform"/>
+  <img src="https://img.shields.io/badge/Plugins-VST3%20%7C%20CLAP-F5A623" alt="VST3 CLAP"/>
+  <img src="https://img.shields.io/badge/License-MIT-10B981" alt="MIT License"/>
+</p>
 
-## Configuración Recomendada para Behringer U-Phoria UM2 (macOS)
+---
 
-1. Conecta tu guitarra en la entrada **INST 2** (jack 1/4") de la Behringer UM2.
-2. En FreeFX, abre **Audio Settings** (ícono de engranaje en la barra superior):
-   - **Input Device**: `USB Audio CODEC` (nombre estándar de la UM2 en macOS CoreAudio).
-   - **Input Channel**: `Channel 2 (Inst / Hi-Z)`.
-   - **Output Device**: `USB Audio CODEC` (si usas auriculares/monitores conectados a la UM2) o la salida de tu Mac Mini.
-   - **Sample Rate**: `48000 Hz` (nativo de la UM2).
-   - **Buffer Size**: `128` muestras (~5.3 ms round-trip) o `64` muestras (~2.7 ms) para latencia ultra baja.
+## Características
 
-## Arquitectura del Workspace
+- **Cadena DSP Lock-Free en Tiempo Real (`freefx-dsp`)**:
+  - **Transpose (`-12` a `+12` semitonos)** estilo Neural DSP sobre la señal limpia antes del amplificador.
+  - **Afinador Cromático (YIN)** con detección precisa (`50–1300 Hz`), barra de cents, calibración `A4` y modo *Mute*.
+  - **Input Stage & Noise Gate** con histéresis suave y vúmetros IN/OUT.
+  - **Pre-FX Stompboxes**: `Dyna Comp` (Compressor), `Green Drive` (Overdrive estilo Tube Screamer) y `Silicon Fuzz`.
+  - **3 Amplificadores**: `American Clean`, `British Crunch` y `Modern High Gain` con `Gain`, `Bass`, `Mid`, `Treble`, `Presence` y `Master`.
+  - **Cabinet Simulator**: `4x12 Modern V30`, `2x12 Vintage Open`, `1x12 Tweed Combo` y `4x12 British Greenback` con `Low Cut`, `High Cut` y `Mic Axis`.
+  - **Ecualizador Gráfico de 9 Bandas**: `63Hz` a `16kHz`.
+  - **Post-FX Estéreo**: `Dimension Chorus`, `Phase 90X` (Phaser 4 etapas), `Synth Slicer / Tremolo` sincronizado a BPM, `Chrono Delay` (Ping-Pong) y `Hall Reverb`.
+- **Motor de Audio Multiplataforma (`freefx-audio` — `cpal 0.18` + `rtrb`)**:
+  - Soporte nativo para **CoreAudio (macOS)** y **ALSA / PipeWire / JACK (Linux)**.
+  - Selección independiente de **Input Device**, **Input Channel** (`Ch 1`, `Ch 2 Inst Hi-Z`, `Stereo Sum`), **Output Device** (todas las salidas del sistema en vivo) y **Output Channel** (`Stereo 1&2`, `Mono L`, `Mono R`, `Dual Mono`, `Stereo 3&4`).
+  - Configuración de *Sample Rate* (`44.1–96 kHz`), *Buffer Size* (`64–1024` muestras), cálculo de latencia y **Demo Riff** integrado para probar presets sin guitarra conectada.
+- **Plugins VST3 y CLAP para Reaper (`freefx-plugin`)**:
+  - Construidos con `nih-plug` reutilizando al 100% `freefx-dsp`, con soporte **Mono→Stereo** (pistas DI) y **Stereo→Stereo**.
 
-```
-FreeFX/
-├── crates/
-│   ├── freefx-dsp/     # Motor DSP puro (Transpose, efectos, amps, cab sim, EQ, tuner, presets)
-│   ├── freefx-audio/   # Motor de audio real-time (cpal + ring buffer lock-free)
-│   ├── freefx-gui/     # Interfaz gráfica estilo Neural DSP (eframe/egui)
-│   ├── freefx-app/     # Aplicación standalone de escritorio (Mac/Linux)
-│   └── freefx-plugin/  # Plugin VST3 y CLAP para Reaper y otros DAWs (nih-plug)
-├── xtask/              # Empaquetador automático de bundles .vst3 y .clap
-├── bundler.toml
-└── Cargo.toml
-```
+---
 
-## Compilar y Ejecutar
+## Presets de Fábrica Incluidos
+
+| Preset | Categoría | Afinación / Transpose | Descripción |
+| :--- | :--- | :--- | :--- |
+| **Crystal Clean** | Clean | `0 st` | Clean americano brillante con compresor, chorus, delay y reverb. |
+| **British Crunch** | Crunch | `0 st` | Plexi con overdrive suave, medios presentes y gabinete Greenback. |
+| **Modern High Gain** | Metal | `0 st` | High Gain apretado con boost OD, gate rápido y 4x12 V30. |
+| **Ambient Shimmer** | Ambient | `0 st` | Texturas amplias con chorus, phaser, ping-pong delay y reverb larga. |
+| **Stoner Fuzz** | Fuzz | `0 st` | Fuzz de silicio asimétrico + phaser lento sobre Crunch. |
+| **Muse - Map of the Problematique** | Artist | `-2 st` (Drop C) | Fuzz + High Gain + **Synth Slicer a 125 BPM** + Delay corchea `240 ms`. |
+| **Death - Symbolic Distortion** | Artist | `-2 st` (D Std) | Tono Chuck Schuldiner estilo Valvestate 8100 / X2N, seco y afilado. |
+| **Death - Voice of the Soul Clean** | Artist | `-2 st` (D Std) | Clean cristalino y melancólico con chorus 90s, delay y hall reverb. |
+
+---
+
+## Configuración Recomendada para Behringer U-Phoria UM2
+
+1. Conecta la guitarra en la entrada **INST 2** (1/4" Hi-Z) de la Behringer UM2.
+2. Abre **⚙ Audio** en la barra superior de FreeFX:
+   - **Input Device**: `USB Audio CODEC`
+   - **Input Channel**: `Channel 2 (Right / Inst Hi-Z)`
+   - **Output Device**: elige cualquiera de tus salidas (`USB Audio CODEC`, `Mac mini Speakers`, audífonos, monitor HDMI, etc.)
+   - **Sample Rate**: `48000 Hz` | **Buffer Size**: `128` muestras (~5.3 ms) o `64` muestras (~2.7 ms).
+3. Pulsa **Apply & Restart Engine**.
+
+---
+
+## Compilar, Probar e Instalar en Reaper
 
 ```bash
-# 1. Aplicación Standalone (modo release recomendado para baja latencia)
+# 1. Ejecutar la aplicación standalone (modo release para baja latencia)
 cargo run --release -p freefx-app
 
-# 2. Compilar y empaquetar plugins VST3 y CLAP para Reaper
+# 2. Compilar y empaquetar plugins VST3 y CLAP
 cargo run -p xtask -- bundle freefx-plugin --release
 
 # 3. Instalar en Reaper (macOS)
+mkdir -p ~/Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/CLAP
 cp -R target/bundled/FreeFX.vst3 ~/Library/Audio/Plug-Ins/VST3/
 cp -R target/bundled/FreeFX.clap ~/Library/Audio/Plug-Ins/CLAP/
 
@@ -78,23 +86,25 @@ cp -R target/bundled/FreeFX.vst3 ~/.vst3/
 cp -R target/bundled/FreeFX.clap ~/.clap/
 
 # 5. Ejecutar pruebas unitarias del motor DSP
-cargo test
+cargo test --workspace
 ```
 
-### Dependencias en Linux
-En Linux (Ubuntu/Debian), asegúrate de tener las librerías de desarrollo de ALSA y OpenGL:
+### Dependencias en Linux (Ubuntu / Debian)
 ```bash
-sudo apt install libasound2-dev libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+sudo apt-get update && sudo apt-get install -y \
+  libasound2-dev libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev pkg-config
 ```
 
-## Roadmap
+---
 
-- [x] Arquitectura modular en Cargo Workspace
-- [x] Motor DSP completo (Gate, Tuner YIN, Comp, OD, Fuzz, 3 Amps, Cab Sim, 9-Band EQ, Chorus, Phaser, Delay, Reverb)
-- [x] Motor de audio CoreAudio/ALSA con selección de dispositivo, canal (UM2 Inst 2), buffer y sample rate
-- [x] Interfaz gráfica estilo Neural DSP con perillas rotativas, vúmetros, afinador y gestor de presets
-- [x] Exportación como plugin DAW (**CLAP / VST3**) reutilizando `freefx-dsp` con `nih-plug` para Reaper
-- [x] Transpose (-12 a +12 semitonos), Slicer rítmico y preset *Muse - Map of the Problematique*
-- [ ] Carga de Impulse Responses (`.wav`) externos mediante convolución FFT
-- [ ] GUI embebida dentro del plugin VST3/CLAP (actualmente usa los controles nativos automatizables del DAW)
-- [ ] Soporte MIDI (cambio de presets y control de pedal de expresión/wah)
+## Desarrollo Asistido por IA (`GEMINI.md`)
+
+Este repositorio incluye [GEMINI.md](GEMINI.md) con toda la arquitectura, reglas de tiempo real y recetas paso a paso. Puedes compartir este repo y pedirle a tu agente de IA instrucciones directas como:
+- *"Agrega un preset de Gojira en Drop C con distorsión apretada"*
+- *"Agrega un pedal de Octaver en Pre-FX y expón sus parámetros en el VST3"*
+
+---
+
+## Releases Automáticos (GitHub Actions)
+
+Al crear y subir un tag de versión (por ejemplo `git tag v0.1.0 && git push origin v0.1.0`), el workflow [.github/workflows/release.yml](.github/workflows/release.yml) compila y publica automáticamente los binarios standalone + `FreeFX.vst3` + `FreeFX.clap` para **macOS (Apple Silicon)** y **Linux (x86_64)**.
