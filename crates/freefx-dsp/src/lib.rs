@@ -8,7 +8,7 @@ pub use chain::{GuitarChain, MeterSnapshot};
 pub use params::{
     AmpModel, AmpParams, CabModel, CabParams, ChorusParams, CompressorParams, DelayParams,
     EQ_BAND_FREQS, EQ_BAND_LABELS, EqParams, FuzzParams, GateParams, OverdriveParams,
-    PhaserParams, Preset, ReverbParams, RigParams, factory_presets,
+    PhaserParams, Preset, ReverbParams, RigParams, SlicerParams, factory_presets,
 };
 pub use tuner::{Tuner, TunerReading};
 
@@ -68,5 +68,25 @@ mod tests {
         let json = serde_json::to_string_pretty(&presets[0]).unwrap();
         let decoded: Preset = serde_json::from_str(&json).unwrap();
         assert_eq!(presets[0], decoded);
+    }
+
+    #[test]
+    fn transpose_shifts_pitch_cleanly() {
+        let sr = 48_000.0;
+        let mut shifter = effects::PitchShifter::new(sr);
+        let mut tuner = Tuner::new(sr);
+        // Feed 220 Hz (A3) transposed +12 semitones -> should detect ~440 Hz (A4)
+        for i in 0..8192 {
+            let x = (TAU * 220.0 * (i as f32) / sr).sin() * 0.5;
+            let y = shifter.process(x, 12);
+            assert!(y.is_finite());
+            if i >= 2048 {
+                tuner.push_sample(y);
+            }
+        }
+        let r = tuner.reading();
+        assert!(r.detected, "Transposed pitch should be detected");
+        assert_eq!(r.note_name, "A");
+        assert_eq!(r.octave, 4);
     }
 }

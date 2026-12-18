@@ -4,6 +4,7 @@ use crate::biquad::Biquad;
 use crate::params::{
     AmpModel, AmpParams, CabModel, CabParams, ChorusParams, CompressorParams, DelayParams,
     EQ_BAND_FREQS, EqParams, FuzzParams, GateParams, OverdriveParams, PhaserParams, ReverbParams,
+    SlicerParams,
 };
 
 #[inline]
@@ -860,5 +861,117 @@ impl StereoReverb {
             in_l * (1.0 - mix * 0.4) + out_l * mix,
             in_r * (1.0 - mix * 0.4) + out_r * mix,
         )
+    }
+}
+
+// ============================================================================
+// Real-Time Pitch Shifter / Transpose (-12 to +12 semitones, Neural DSP-style)
+// ============================================================================
+pub struct PitchShifter {
+    buf: Vec<f32>,
+    write_pos: usize,
+    phasor: f32,
+    window_samples: f32,
+}
+
+impl PitchShifter {
+    pub fn new(sample_rate: f32) -> Self {
+        let sr = sample_rate.max(8000.0);
+        // ~38 ms grain window balances tight transient response and low-note tracking
+        let window_samples = (sr * 0.038).clamp(512.0, 4096.0);
+        let buf_len = (window_samples as usize * 4).next_power_of_two().max(4096);
+        Self {
+            buf: vec![0.0; buf_len],
+            write_pos: 0,
+            phasor: 0.0,
+            window_samples,
+        }
+    }
+
+    pub fn set_sample_rate(&mut self, sr: f32) {
+        *self = Self::new(sr);
+    }
+
+    #[inline]
+    fn read_frac(&self, delay_samples: f32) -> f32 {
+        let len = self.buf.len();
+        let mask = len - 1;
+        let read_pos = (self.write_pos as f32 - delay_samples).rem_euclid(len as f32);
+        let i0 = read_pos.floor() as usize & mask;
+        let i1 = (i0 + 1) & mask;
+        let frac = read_pos - read_pos.floor();
+        self.buf[i0] * (1.0 - frac) + self.buf[i1] * frac
+    }
+
+    #[inline]
+    pub fn process(&mut self, x: f32, semitones: i32) -> f32 {
+        let mask = self.buf.len() - 1;
+        self.buf[self.write_pos] = x;
+
+        let out = if semitones == 0 {
+            x
+        } else {
+            let st = semitones.clamp(-12, 12) as f32;
+            let ratio = 2.0_f32.powf(st / 12.0);
+            // Rate of delay change to achieve pitch ratio
+            let freq = (1.0 - ratio) / self.window_samples;
+            self.phasor = (self.phasor + freq).rem_euclid(1.0);
+
+            let p1 = self.phasor;
+            let p2 = (self.phasor + 0.5).rem_euclid(1.0);
+
+            // Smooth raised-cosine (Hann) crossfade between the two overlapping delay taps
+            let w1 = 0.5 - 0.5 * (p1 * TAU).cos();
+            let w2 = 0.5 - 0.5 * (p2 * TAU).cos();
+
+            let d1 = 2.0 + p1 * self.window_samples;
+            let d2 = 2.0 + p2 * self.window_samples;
+
+            self.read_frac(d1) * w1 + self.read_frac(d2) * w2
+        };
+
+        self.write_pos = (self.write_pos + 1) & mask;
+        out
+    }
+}
+
+// ============================================================================
+// Rhythmic Slicer / Tremolo (16th-note BPM synced chopper, great for Muse!)
+// ============================================================================
+pub struct StereoSlicer {
+    sample_rate: f32,
+    phase: f32,
+}
+
+impl StereoSlicer {
+    pub fn new(sample_rate: f32) -> Self {
+        Self {
+            sample_rate: sample_rate.max(8000.0),
+            phase: 0.0,
+        }
+    }
+
+    pub fn set_sample_rate(&mut self, sr: f32) {
+        self.sample_rate = sr.max(8000.0);
+    }
+
+    #[inline]
+    pub fn process(&mut self, in_l: f32, in_r: f32, params: &SlicerParams) -> (f32, f32) {
+        if !params.enabled {
+            return (in_l, in_r);
+        }
+        // 16th-note pulse rate = (BPM / 60) * 4 Hz
+        let rate_hz = (params.bpm.clamp(60.0, 220.0) / 60.0) * 4.0;
+        self.phase = (self.phase + rate_hz / self.sample_rate).fract();
+
+        let sine = 0.5 + 0.5 * (self.phase * TAU).sin();
+        // Morph from smooth sine to punchy rounded-square slicer
+        let hardness = 1.0 + params.shape.clamp(0.0, 1.0) * 14.0;
+        let shaped = 0.5 + 0.5 * (((self.phase * TAU).sin()) * hardness).tanh();
+        let lfo = sine * (1.0 - params.shape) + shaped * params.shape;
+
+        let depth = params.depth.clamp(0.0, 1.0);
+        let gain = 1.0 - depth * (1.0 - lfo);
+        (in_l * gain, in_r * gain)
     }
 }

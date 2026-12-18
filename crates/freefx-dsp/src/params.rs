@@ -188,9 +188,22 @@ pub struct ReverbParams {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SlicerParams {
+    pub enabled: bool,
+    /// Tempo in BPM (60.0 to 220.0), triggers 16th-note rhythmic gate/tremolo
+    pub bpm: f32,
+    /// Modulation depth 0.0 to 1.0
+    pub depth: f32,
+    /// Wave shape: 0.0 = smooth sine tremolo, 1.0 = sharp rhythmic synth slicer
+    pub shape: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RigParams {
     pub input_gain_db: f32,
     pub output_gain_db: f32,
+    /// Neural DSP-style Transpose pitch shift in semitones (-12 to +12)
+    pub transpose_semitones: i32,
     pub tuner_mute: bool,
     pub tuner_ref_hz: f32,
     pub gate: GateParams,
@@ -202,6 +215,7 @@ pub struct RigParams {
     pub eq: EqParams,
     pub chorus: ChorusParams,
     pub phaser: PhaserParams,
+    pub slicer: SlicerParams,
     pub delay: DelayParams,
     pub reverb: ReverbParams,
 }
@@ -224,6 +238,7 @@ impl RigParams {
         Self {
             input_gain_db: 0.0,
             output_gain_db: 0.0,
+            transpose_semitones: 0,
             tuner_mute: false,
             tuner_ref_hz: 440.0,
             gate: GateParams {
@@ -284,6 +299,12 @@ impl RigParams {
                 feedback: 0.35,
                 mix: 0.3,
             },
+            slicer: SlicerParams {
+                enabled: false,
+                bpm: 120.0,
+                depth: 0.7,
+                shape: 0.5,
+            },
             delay: DelayParams {
                 enabled: true,
                 time_ms: 420.0,
@@ -305,6 +326,7 @@ impl RigParams {
         Self {
             input_gain_db: 0.0,
             output_gain_db: 0.0,
+            transpose_semitones: 0,
             tuner_mute: false,
             tuner_ref_hz: 440.0,
             gate: GateParams {
@@ -365,6 +387,12 @@ impl RigParams {
                 feedback: 0.4,
                 mix: 0.35,
             },
+            slicer: SlicerParams {
+                enabled: false,
+                bpm: 120.0,
+                depth: 0.7,
+                shape: 0.5,
+            },
             delay: DelayParams {
                 enabled: false,
                 time_ms: 360.0,
@@ -386,6 +414,7 @@ impl RigParams {
         Self {
             input_gain_db: 1.5,
             output_gain_db: -1.0,
+            transpose_semitones: 0,
             tuner_mute: false,
             tuner_ref_hz: 440.0,
             gate: GateParams {
@@ -446,6 +475,12 @@ impl RigParams {
                 feedback: 0.3,
                 mix: 0.25,
             },
+            slicer: SlicerParams {
+                enabled: false,
+                bpm: 120.0,
+                depth: 0.7,
+                shape: 0.5,
+            },
             delay: DelayParams {
                 enabled: false,
                 time_ms: 380.0,
@@ -467,6 +502,7 @@ impl RigParams {
         Self {
             input_gain_db: 0.0,
             output_gain_db: 0.0,
+            transpose_semitones: 0,
             tuner_mute: false,
             tuner_ref_hz: 440.0,
             gate: GateParams {
@@ -527,6 +563,12 @@ impl RigParams {
                 feedback: 0.35,
                 mix: 0.25,
             },
+            slicer: SlicerParams {
+                enabled: false,
+                bpm: 110.0,
+                depth: 0.5,
+                shape: 0.2,
+            },
             delay: DelayParams {
                 enabled: true,
                 time_ms: 520.0,
@@ -548,6 +590,7 @@ impl RigParams {
         Self {
             input_gain_db: 0.5,
             output_gain_db: -0.5,
+            transpose_semitones: 0,
             tuner_mute: false,
             tuner_ref_hz: 440.0,
             gate: GateParams {
@@ -608,6 +651,12 @@ impl RigParams {
                 feedback: 0.45,
                 mix: 0.32,
             },
+            slicer: SlicerParams {
+                enabled: false,
+                bpm: 120.0,
+                depth: 0.7,
+                shape: 0.5,
+            },
             delay: DelayParams {
                 enabled: true,
                 time_ms: 340.0,
@@ -621,6 +670,97 @@ impl RigParams {
                 decay: 0.5,
                 damping: 0.5,
                 mix: 0.22,
+            },
+        }
+    }
+
+    /// Muse — "Map of the Problematique" (Black Holes and Revelations, 2006)
+    /// Signature Matt Bellamy tone: Drop C (-2 st from Drop D), tight Fuzz + Diezel-style High Gain,
+    /// 125 BPM 16th-note rhythmic synth slicer/chopper, synced 1/8th ping-pong delay (240 ms) & dark hall reverb.
+    pub fn preset_muse_map_of_the_problematique() -> Self {
+        Self {
+            input_gain_db: 1.0,
+            output_gain_db: -0.5,
+            transpose_semitones: -2,
+            tuner_mute: false,
+            tuner_ref_hz: 440.0,
+            gate: GateParams {
+                enabled: true,
+                threshold_db: -48.0,
+            },
+            compressor: CompressorParams {
+                enabled: true,
+                sustain: 0.45,
+                attack: 0.25,
+                mix: 0.65,
+                level: 0.65,
+            },
+            overdrive: OverdriveParams {
+                enabled: false,
+                drive: 0.2,
+                tone: 0.65,
+                level: 0.7,
+            },
+            fuzz: FuzzParams {
+                enabled: true,
+                gain: 0.58,
+                tone: 0.60,
+                level: 0.62,
+            },
+            amp: AmpParams {
+                enabled: true,
+                model: AmpModel::HighGain,
+                gain: 6.8,
+                bass: 6.2,
+                mid: 5.4,
+                treble: 6.8,
+                presence: 6.6,
+                master: 6.0,
+            },
+            cab: CabParams {
+                enabled: true,
+                model: CabModel::Modern4x12V30,
+                low_cut_hz: 85.0,
+                high_cut_hz: 7600.0,
+                mic_axis: 0.25,
+                level: 0.74,
+            },
+            eq: EqParams {
+                enabled: true,
+                bands_db: [-1.5, 2.0, -1.0, 0.5, 1.0, 2.0, 1.5, 1.0, -1.0],
+            },
+            chorus: ChorusParams {
+                enabled: true,
+                rate_hz: 0.55,
+                depth: 0.35,
+                mix: 0.22,
+            },
+            phaser: PhaserParams {
+                enabled: false,
+                rate_hz: 0.4,
+                depth: 0.45,
+                feedback: 0.35,
+                mix: 0.25,
+            },
+            slicer: SlicerParams {
+                enabled: true,
+                bpm: 125.0,
+                depth: 0.85,
+                shape: 0.85,
+            },
+            delay: DelayParams {
+                enabled: true,
+                time_ms: 240.0,
+                feedback: 0.34,
+                tone: 0.52,
+                mix: 0.24,
+                ping_pong: true,
+            },
+            reverb: ReverbParams {
+                enabled: true,
+                decay: 0.68,
+                damping: 0.42,
+                mix: 0.30,
             },
         }
     }
@@ -652,6 +792,11 @@ pub fn factory_presets() -> Vec<Preset> {
             name: "Stoner Fuzz".into(),
             category: "Fuzz".into(),
             params: RigParams::preset_fuzzy_stoner(),
+        },
+        Preset {
+            name: "Muse - Map of the Problematique".into(),
+            category: "Artist".into(),
+            params: RigParams::preset_muse_map_of_the_problematique(),
         },
     ]
 }

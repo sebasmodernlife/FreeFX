@@ -1,6 +1,6 @@
 use crate::effects::{
-    AmpSim, CabSim, Compressor, Fuzz, GraphicEq9, NoiseGate, Overdrive, StereoChorus, StereoDelay,
-    StereoPhaser, StereoReverb, db_to_linear,
+    AmpSim, CabSim, Compressor, Fuzz, GraphicEq9, NoiseGate, Overdrive, PitchShifter, StereoChorus,
+    StereoDelay, StereoPhaser, StereoReverb, StereoSlicer, db_to_linear,
 };
 use crate::params::RigParams;
 use crate::tuner::{Tuner, TunerReading};
@@ -19,6 +19,7 @@ pub struct MeterSnapshot {
 pub struct GuitarChain {
     sample_rate: f32,
     tuner: Tuner,
+    transpose: PitchShifter,
     gate: NoiseGate,
     compressor: Compressor,
     overdrive: Overdrive,
@@ -28,6 +29,7 @@ pub struct GuitarChain {
     eq: GraphicEq9,
     chorus: StereoChorus,
     phaser: StereoPhaser,
+    slicer: StereoSlicer,
     delay: StereoDelay,
     reverb: StereoReverb,
     input_peak: f32,
@@ -41,6 +43,7 @@ impl GuitarChain {
         Self {
             sample_rate: sr,
             tuner: Tuner::new(sr),
+            transpose: PitchShifter::new(sr),
             gate: NoiseGate::new(sr),
             compressor: Compressor::new(sr),
             overdrive: Overdrive::new(sr),
@@ -50,6 +53,7 @@ impl GuitarChain {
             eq: GraphicEq9::new(sr),
             chorus: StereoChorus::new(sr),
             phaser: StereoPhaser::new(sr),
+            slicer: StereoSlicer::new(sr),
             delay: StereoDelay::new(sr),
             reverb: StereoReverb::new(sr),
             input_peak: 0.0,
@@ -65,6 +69,7 @@ impl GuitarChain {
         }
         self.sample_rate = sr;
         self.tuner.set_sample_rate(sr);
+        self.transpose.set_sample_rate(sr);
         self.gate.set_sample_rate(sr);
         self.compressor.set_sample_rate(sr);
         self.overdrive.set_sample_rate(sr);
@@ -74,6 +79,7 @@ impl GuitarChain {
         self.eq.set_sample_rate(sr);
         self.chorus.set_sample_rate(sr);
         self.phaser.set_sample_rate(sr);
+        self.slicer.set_sample_rate(sr);
         self.delay.set_sample_rate(sr);
         self.reverb.set_sample_rate(sr);
     }
@@ -99,8 +105,9 @@ impl GuitarChain {
             return (0.0, 0.0);
         }
 
-        // Mono Pre-FX + Amp + Cab + EQ
-        let mut s = self.gate.process(x_in, &params.gate);
+        // Mono Transpose (pre-chain like Neural DSP) -> Gate -> Pre-FX -> Amp -> Cab -> EQ
+        let mut s = self.transpose.process(x_in, params.transpose_semitones);
+        s = self.gate.process(s, &params.gate);
         s = self.compressor.process(s, &params.compressor);
         s = self.overdrive.process(s, &params.overdrive);
         s = self.fuzz.process(s, &params.fuzz);
@@ -112,6 +119,7 @@ impl GuitarChain {
         let (mut l, mut r) = (s, s);
         (l, r) = self.chorus.process(l, r, &params.chorus);
         (l, r) = self.phaser.process(l, r, &params.phaser);
+        (l, r) = self.slicer.process(l, r, &params.slicer);
         (l, r) = self.delay.process(l, r, &params.delay);
         (l, r) = self.reverb.process(l, r, &params.reverb);
 
